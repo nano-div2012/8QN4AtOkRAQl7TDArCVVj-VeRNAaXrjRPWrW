@@ -1,11 +1,156 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FF Profile Config</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
+    .card { max-width: 520px; margin: auto; background: #1e293b; border-radius: 12px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,.35); }
+    h1, h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    label { display: block; font-size: 0.85rem; color: #94a3b8; margin-top: 12px; }
+    input, select, textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    button { flex: 1; padding: 10px 14px; border: 0; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .primary { background: #38bdf8; color: #0f172a; }
+    .secondary { background: #334155; color: #e2e8f0; }
+    .danger { background: #ef4444; color: #fff; }
+    .summary { background: #0f172a; border-radius: 8px; padding: 12px; margin-top: 12px; font-size: 0.9rem; line-height: 1.6; }
+    .hidden { display: none; }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+  <div class="card">
+    <div id="setupView">
+      <h1>Setup Awal Config FF</h1>
+      <p style="color:#94a3b8;font-size:0.9rem;margin:0 0 8px;">Muncul otomatis saat pertama kali dibuka setelah download.</p>
+
+      <label>Nama Profil</label>
+      <input id="profileName" placeholder="Contoh: Profil Mobilador Utama" />
+
+      <div class="row">
+        <div>
+          <label>Perangkat / HP</label>
+          <input id="device" placeholder="Contoh: Samsung Galaxy A05s" />
+        </div>
+        <div>
+          <label>Target FPS</label>
+          <input id="fps" type="number" value="60" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>DPI Mouse</label>
+          <input id="dpi" type="number" value="800" />
+        </div>
+        <div>
+          <label>Sensitivitas Y</label>
+          <input id="sensY" type="number" step="0.01" value="1.75" />
+        </div>
+      </div>
+
+      <label>Resolusi Kustom</label>
+      <input id="resolution" placeholder="Contoh: 880x1920" />
+
+      <label>Keybind Utama (Sprint / Reload / Gloo)</label>
+      <input id="keybinds" placeholder="Contoh: Caps Lock + Shift / Q / E" />
+
+      <div class="btns">
+        <button class="primary" onclick="saveConfig()">Simpan & Masuk</button>
+      </div>
+    </div>
+
+    <div id="dashboardView" class="hidden">
+      <h2 id="dashTitle">Profil Aktif</h2>
+      <div class="summary" id="summaryBox"></div>
+
+      <label>Backup / Export JSON</label>
+      <textarea id="jsonBox" rows="5" readonly></textarea>
+
+      <div class="btns">
+        <button class="secondary" onclick="openSetup()">Edit Ulang</button>
+        <button class="secondary" onclick="copyJson()">Copy JSON</button>
+        <button class="danger" onclick="resetSetup()">Reset Setup Awal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ff_config_profile_v1";
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        openSetup();
+        return;
+      }
+      renderDashboard(JSON.parse(raw));
+    }
+
+    function openSetup() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        profileName.value = d.profileName || "";
+        device.value = d.device || "";
+        fps.value = d.fps || 60;
+        dpi.value = d.dpi || 800;
+        sensY.value = d.sensY || 1.75;
+        resolution.value = d.resolution || "";
+        keybinds.value = d.keybinds || "";
+      }
+      setupView.classList.remove("hidden");
+      dashboardView.classList.add("hidden");
+    }
+
+    function saveConfig() {
+      const data = {
+        profileName: profileName.value.trim() || "Profil Default",
+        device: device.value.trim() || "-",
+        fps: Number(fps.value) || 60,
+        dpi: Number(dpi.value) || 800,
+        sensY: Number(sensY.value) || 1.0,
+        resolution: resolution.value.trim() || "-",
+        keybinds: keybinds.value.trim() || "-",
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      renderDashboard(data);
+    }
+
+    function renderDashboard(d) {
+      setupView.classList.add("hidden");
+      dashboardView.classList.remove("hidden");
+      dashTitle.textContent = d.profileName;
+      summaryBox.innerHTML = `
+        <strong>HP:</strong> ${escapeHtml(d.device)}<br>
+        <strong>Target FPS:</strong> ${d.fps}<br>
+        <strong>DPI Mouse:</strong> ${d.dpi}<br>
+        <strong>Sensitivitas Y:</strong> ${d.sensY}<br>
+        <strong>Resolusi:</strong> ${escapeHtml(d.resolution)}<br>
+        <strong>Keybind:</strong> ${escapeHtml(d.keybinds)}
+      `;
+      jsonBox.value = JSON.stringify(d, null, 2);
+    }
+
+    function copyJson() {
+      jsonBox.select();
+      document.execCommand("copy");
+      alert("JSON berhasil disalin.");
+    }
+
+    function resetSetup() {
+      localStorage.removeItem(STORAGE_KEY);
+      openSetup();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    loadState();
+  </script>
 </body>
 </html>
